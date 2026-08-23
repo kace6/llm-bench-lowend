@@ -6,14 +6,7 @@ from collections import defaultdict
 from tqdm import tqdm
 
 OLLAMA_URL = "http://localhost:11434/api/generate"
-
-MODELS = [
-    "llama3.2:1b",
-    "llama3.2:3b",
-    "qwen2.5-coder:3b",
-    "qwen2.5-coder:7b",
-    "phi-4-mini",
-]
+OLLAMA_TAGS_URL = "http://localhost:11434/api/tags"
 
 PROMPTS = {
     "coding": [
@@ -41,6 +34,12 @@ PROMPTS = {
         "What are 3 tips for better sleep?",
     ],
 }
+
+
+def get_installed_models():
+    response = requests.get(OLLAMA_TAGS_URL)
+    data = response.json()
+    return [m["name"] for m in data.get("models", [])]
 
 
 def get_ollama_ram_mb():
@@ -114,6 +113,14 @@ def print_summary(results):
 def main():
     results = []
 
+    MODELS = get_installed_models()
+
+    if not MODELS:
+        print("No models found. Pull at least one model with 'ollama pull <model>' first.")
+        return
+
+    print(f"Found {len(MODELS)} installed model(s): {', '.join(MODELS)}\n")
+
     all_tasks = [
         (model, category, prompt)
         for model in MODELS
@@ -142,7 +149,7 @@ def main():
     with open("results/raw_results.json", "w") as f:
         json.dump(results, f, indent=2)
 
-    print_summary(results)  
+    print_summary(results)
 
 
 if __name__ == "__main__":
