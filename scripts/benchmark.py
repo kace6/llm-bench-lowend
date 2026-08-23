@@ -42,11 +42,13 @@ def get_installed_models():
     return [m["name"] for m in data.get("models", [])]
 
 
-def get_ollama_ram_mb():
-    for proc in psutil.process_iter(['name', 'memory_info']):
-        if proc.info['name'] == 'ollama':
-            return proc.info['memory_info'].rss / (1024 * 1024)
-    return None
+def get_ollama_ram_mb(model_name):
+   response = requests.get("http://localhost:11434/api/ps")
+   data = response.json()
+   for m in data.get("models", []):
+       if m["name"] == model_name:
+           return m["size"] / (1024 * 1024)  # bytes to MB
+   return None
 
 
 def run_prompt(model, prompt):
@@ -56,17 +58,17 @@ def run_prompt(model, prompt):
         "prompt": prompt,
         "stream": False,
         "options": {
-            "num_predict": 300  # caps generation length to keep runs manageable
+            "num_predict": 300
         }
     })
     end = time.time()
 
     data = response.json()
     eval_count = data.get("eval_count", 0)
-    eval_duration = data.get("eval_duration", 1) / 1e9  # ns to sec
+    eval_duration = data.get("eval_duration", 1) / 1e9
 
     tokens_per_sec = eval_count / eval_duration if eval_duration > 0 else 0
-    ram_mb = get_ollama_ram_mb()
+    ram_mb = get_ollama_ram_mb(model)  # now passes the model name
 
     return {
         "prompt": prompt,
@@ -75,7 +77,6 @@ def run_prompt(model, prompt):
         "tokens_per_sec": round(tokens_per_sec, 2),
         "ram_mb": round(ram_mb, 1) if ram_mb else None,
     }
-
 
 def print_summary(results):
     model_stats = defaultdict(lambda: {"tokens_per_sec": [], "ram_mb": []})
@@ -106,8 +107,7 @@ def print_summary(results):
         fastest = max(avg_by_model, key=avg_by_model.get)
         print(f"{category:<12} -> {fastest} ({avg_by_model[fastest]:.2f} tok/s)")
 
-    print("\nNote: this ranks by SPEED only. Quality scoring is a separate")
-    print("(planned) phase - a fast wrong answer isn't a 'better' answer.")
+    print("\nNote: this ranks by SPEED only, not the quality of the answers.")
 
 
 def main():
